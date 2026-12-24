@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import { Check, X, Info } from "lucide-react";
 import { authAPI } from '../services/api';
 
 // ─── AUTH CONTEXT ─────────────────────────────────────────────────────────────
@@ -122,33 +123,11 @@ export const useToast = () => useContext(ToastContext);
 
 function ToastContainer({ toasts }) {
   return (
-    <div id="toast-root">
-      {toasts.map(t => (
-        <div key={t.id} style={{
-          background: '#fff',
-          border: '1px solid #e8e2d9',
-          borderLeft: `4px solid ${t.type === 'success' ? '#3d7c52' : t.type === 'error' ? '#c0392b' : '#c07a3a'}`,
-          borderRadius: '10px',
-          padding: '12px 20px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '10px',
-          minWidth: '260px',
-          maxWidth: '360px',
-          boxShadow: '0 8px 30px rgba(0,0,0,0.12)',
-          animation: 'toastIn 0.35s ease both',
-          fontFamily: 'var(--font-body)',
-          fontSize: '14px',
-          color: 'var(--text-primary)',
-          fontWeight: 500,
-          pointerEvents: 'all',
-        }}>
-          <span style={{ fontSize: '16px' }}>
-            {t.type === 'success' ? '✓' : t.type === 'error' ? '✕' : 'ℹ'}
-          </span>
-          {t.message}
-        </div>
-      ))}
+    <div id="toast-root" role="status" aria-live="polite">
+      {toasts.map(t => {
+        const Icon = t.type === "success" ? Check : t.type === "error" ? X : Info;
+        return <div key={t.id} className={`toast toast-${t.type}`}><Icon size={20}/> {t.message}</div>;
+      })}
     </div>
   );
 }
