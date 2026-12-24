@@ -1,15 +1,19 @@
 import { useState } from 'react';
-import { Search, MapPin, Truck, CheckCircle, Clock, XCircle, Package } from 'lucide-react';
+import { Link } from "react-router-dom";
+import { Truck, CheckCircle, Clock, XCircle, Package } from 'lucide-react';
 import { ordersAPI } from '../services/api';
 import { useAuth } from '../context/AppContext';
+import "./Cart.css";
+import "./Checkout.css";
+import "./Orders.css";
 import './TrackOrder.css';
 
 const STATUS_CONFIG = {
-  placed:     { icon: <Clock size={20}/>,       color: 'var(--text-muted)',  label: 'Order Placed', bg: 'var(--bg-secondary)' },
-  processing: { icon: <Package size={20}/>,     color: 'var(--warning)',     label: 'Processing',   bg: 'var(--warning-bg)' },
-  shipped:    { icon: <Truck size={20}/>,        color: 'var(--info)',        label: 'Shipped',      bg: 'var(--info-bg)' },
-  delivered:  { icon: <CheckCircle size={20}/>, color: 'var(--success)',     label: 'Delivered',    bg: 'var(--success-bg)' },
-  cancelled:  { icon: <XCircle size={20}/>,     color: 'var(--error)',       label: 'Cancelled',    bg: 'var(--error-bg)' },
+  placed:     { icon: <Clock size={28}/>,       color: 'var(--text-muted)',  label: 'Order Placed', bg: 'var(--bg-secondary)' },
+  processing: { icon: <Package size={28}/>,     color: 'var(--warning)',     label: 'Processing',   bg: 'var(--warning-bg)' },
+  shipped:    { icon: <Truck size={28}/>,        color: 'var(--info)',        label: 'Shipped',      bg: 'var(--info-bg)' },
+  delivered:  { icon: <CheckCircle size={28}/>, color: 'var(--success)',     label: 'Delivered',    bg: 'var(--success-bg)' },
+  cancelled:  { icon: <XCircle size={28}/>,     color: 'var(--error)',       label: 'Cancelled',    bg: 'var(--error-bg)' },
 };
 
 const TIMELINE = [
@@ -56,123 +60,74 @@ export default function TrackOrder() {
   const cfg  = result ? STATUS_CONFIG[result.status] : null;
   const step = result ? (STEP_MAP[result.status] ?? -1) : -1;
 
+  const date = (d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+
   return (
-    <div className="track-page">
+    <main className="page track-page">
       <div className="container">
-        <div className="track-header">
-          <h1 className="track-title">Track Your Order</h1>
-          <p className="track-sub">Enter your Order ID to get real-time updates on your shipment.</p>
-        </div>
+        <h1 className="page-title">Track your order</h1>
+        <p>Enter your order ID to see where it is.</p>
 
         <form className="track-form" onSubmit={handleSearch}>
-          <div className="track-input-wrap">
-            <Search size={18} className="track-search-icon"/>
-            <input
-              className="track-input"
-              placeholder="e.g. DRP-20240410-0001"
-              value={query}
-              onChange={e => setQuery(e.target.value)}
-            />
-          </div>
-          <button type="submit" className="track-btn" disabled={loading}>
-            {loading ? 'Searching…' : 'Track Order'}
-          </button>
+          <input className="field" aria-label="Order ID" placeholder="For example DRP-20240410-0001" value={query} onChange={e => setQuery(e.target.value)}/>
+          <button type="submit" className="btn btn-primary" disabled={loading}>{loading ? 'Searching' : 'Track order'}</button>
         </form>
 
         {!isAuthenticated && (
-          <p className="track-login-hint">
-            Please <a href="/login" style={{ color: 'var(--accent)', fontWeight: 600 }}>login</a> to track your orders.
-          </p>
+          <p>Please <Link to="/login" className="text-link">log in</Link> first. You can only track your own orders.</p>
         )}
 
         {notFound && (
-          <div className="track-not-found animate-fadeIn">
-            <XCircle size={40}/>
-            <h3>Order Not Found</h3>
-            <p>We couldn't find order <strong>"{query}"</strong>. Please check the ID and try again.</p>
+          <div className="track-not-found" role="alert">
+            <h2>Order not found</h2>
+            <p>We couldn't find that order in your account. Check the ID and try again.</p>
           </div>
         )}
 
         {result && (
-          <div className="track-result animate-fadeIn">
-            {/* Status Card */}
-            <div className="track-status-card" style={{ background: cfg.bg }}>
-              <div className="track-status-icon" style={{ color: cfg.color }}>{cfg.icon}</div>
+          <section className="track-result">
+            <div className="track-status">
+              <span style={{ color: cfg.color }}>{cfg.icon}</span>
               <div>
-                <p className="track-status-label" style={{ color: cfg.color }}>{cfg.label}</p>
-                <p className="track-order-id">{result.orderId}</p>
+                <h2>{cfg.label}</h2>
+                <p>{result.orderId}</p>
               </div>
-              <span className={`status status-${result.status}`}>{cfg.label}</span>
             </div>
 
-            {/* Timeline */}
             {result.status !== 'cancelled' && (
-              <div className="track-timeline">
-                {TIMELINE.map((t, i) => {
-                  const isDone    = i <= step;
-                  const isCurrent = i === step;
-                  return (
-                    <div key={t.key} className={`track-tl-step ${isDone ? 'done' : ''} ${isCurrent ? 'current' : ''}`}>
-                      <div className="tl-icon-wrap">
-                        <div className="tl-icon"/>
-                        {i < TIMELINE.length - 1 && <div className="tl-connector"/>}
-                      </div>
-                      <div className="tl-content">
-                        <p className="tl-label">{t.label}</p>
-                        <p className="tl-desc">{isCurrent ? t.desc : isDone ? '✓ Completed' : 'Pending'}</p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              <ol className="timeline">
+                {TIMELINE.map((t, i) => (
+                  <li key={t.key} className={`${i <= step ? 'done' : ''} ${i === step ? 'current' : ''}`}>
+                    {t.label}
+                    <small>{i === step ? t.desc : i < step ? 'Completed' : 'Pending'}</small>
+                  </li>
+                ))}
+              </ol>
             )}
 
-            {/* Details */}
-            <div className="track-details-grid">
-              <div className="track-detail-card">
-                <h4>Order Items</h4>
+            <div className="track-details">
+              <div>
+                <h3>Items</h3>
                 {result.items.map((item, i) => (
-                  <div key={i} className="track-item">
-                    <img src={item.image} alt={item.name}/>
-                    <div>
-                      <p className="track-item-name">{item.name}</p>
-                      <p className="track-item-meta">{item.color} · Size {item.size} · Qty {item.qty}</p>
-                    </div>
-                    <span className="track-item-price">₹{(item.price * item.qty).toLocaleString('en-IN')}</span>
+                  <div key={i} className="line-item">
+                    <img src={item.image} alt=""/>
+                    <p>{item.name}<small>{item.color}, size {item.size}, qty {item.qty}</small></p>
+                    <span>₹{(item.price * item.qty).toLocaleString('en-IN')}</span>
                   </div>
                 ))}
-                <div className="track-items-total">
-                  <span>Total</span>
-                  <span>₹{result.total.toLocaleString('en-IN')}</span>
-                </div>
+                <p className="summary-row total"><span>Total</span><span>₹{result.total.toLocaleString('en-IN')}</span></p>
               </div>
-              <div className="track-detail-card">
-                <h4>Delivery Address</h4>
-                {result.shipping && (
-                  <div className="track-address">
-                    <MapPin size={14}/>
-                    <p>{result.shipping.name}, {result.shipping.line1}, {result.shipping.city}, {result.shipping.state} – {result.shipping.pincode}</p>
-                  </div>
-                )}
-                <h4 style={{ marginTop: '1rem' }}>Payment</h4>
-                <p className="track-payment">{result.paymentMethod === 'cod' ? 'Cash on Delivery' : 'Online Payment'}</p>
-                {result.trackingNumber && <>
-                  <h4 style={{ marginTop: '1rem' }}>Tracking Number</h4>
-                  <p className="track-payment" style={{ fontWeight: 700 }}>{result.trackingNumber}</p>
-                </>}
-                <h4 style={{ marginTop: '1rem' }}>Order Date</h4>
-                <p className="track-date">{new Date(result.createdAt).toLocaleDateString('en-IN', { day:'numeric', month:'long', year:'numeric' })}</p>
-                {result.deliveredAt && <>
-                  <h4 style={{ marginTop: '1rem' }}>Delivered On</h4>
-                  <p className="track-date" style={{ color: 'var(--success)' }}>
-                    {new Date(result.deliveredAt).toLocaleDateString('en-IN', { day:'numeric', month:'long', year:'numeric' })}
-                  </p>
-                </>}
-              </div>
+              <dl>
+                {result.shipping && <><dt>Delivery address</dt><dd>{result.shipping.name}, {result.shipping.line1}, {result.shipping.city}, {result.shipping.state} {result.shipping.pincode}</dd></>}
+                <dt>Payment</dt><dd>{result.paymentMethod === 'cod' ? 'Cash on delivery' : 'Online payment'}</dd>
+                {result.trackingNumber && <><dt>Tracking number</dt><dd>{result.trackingNumber}</dd></>}
+                <dt>Order date</dt><dd>{date(result.createdAt)}</dd>
+                {result.deliveredAt && <><dt>Delivered on</dt><dd>{date(result.deliveredAt)}</dd></>}
+              </dl>
             </div>
-          </div>
+          </section>
         )}
       </div>
-    </div>
+    </main>
   );
 }

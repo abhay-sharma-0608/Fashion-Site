@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from "react";
 import { X } from 'lucide-react';
 import './SizeGuideModal.css';
 
@@ -169,6 +169,25 @@ export default function SizeGuideModal({ onClose, onSelectSize, productSizes }) 
   const [highlighted, setHighlighted] = useState(null);
   const [measurements, setMeasurements] = useState({ chest: '', waist: '', hip: '', inseam: '' });
   const [recommended, setRecommended] = useState(null);
+  const modalRef = useRef(null);
+
+  // Focus moves into the dialog, stays there, and returns to the opener on close
+  useEffect(() => {
+    const opener = document.activeElement;
+    const modal  = modalRef.current;
+    modal.focus();
+    document.body.style.overflow = "hidden";
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose();
+      if (e.key !== "Tab") return;
+      const items = modal.querySelectorAll("button, input");
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === modal)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; opener?.focus?.(); };
+  }, []);
 
   // Detect if product uses numeric sizes (jeans/trousers)
   const isNumericSize = productSizes && productSizes.some(s => !isNaN(Number(s)));
@@ -207,24 +226,24 @@ export default function SizeGuideModal({ onClose, onSelectSize, productSizes }) 
 
   return (
     <div className="sg-backdrop" onClick={onClose}>
-      <div className="sg-modal" onClick={e => e.stopPropagation()}>
+      <div className="sg-modal" ref={modalRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="sg-title" onClick={e => e.stopPropagation()}>
 
         {/* Header */}
         <div className="sg-header">
           <div>
-            <h2 className="sg-title">Size Guide</h2>
+            <h2 className="sg-title" id="sg-title">Size guide</h2>
             <p className="sg-subtitle">Find your perfect fit</p>
           </div>
-          <button className="sg-close" onClick={onClose}><X size={20}/></button>
+          <button className="sg-close" aria-label="Close size guide" onClick={onClose}><X size={20}/></button>
         </div>
 
         {/* Gender toggle */}
         <div className="sg-gender-toggle">
           <button className={`sg-gender-btn ${gender === 'male' ? 'active' : ''}`} onClick={() => { setGender('male'); setRecommended(null); }}>
-            <span className="sg-gender-icon">♂</span> Male
+            Male
           </button>
           <button className={`sg-gender-btn ${gender === 'female' ? 'active' : ''}`} onClick={() => { setGender('female'); setRecommended(null); }}>
-            <span className="sg-gender-icon">♀</span> Female
+            Female
           </button>
         </div>
 
@@ -245,18 +264,20 @@ export default function SizeGuideModal({ onClose, onSelectSize, productSizes }) 
 
             {/* Measurement inputs */}
             <div className="sg-inputs">
-              <p className="sg-inputs-title">Enter Your Measurements</p>
+              <p className="sg-inputs-title">Enter your measurements</p>
               {fields.map(f => (
                 <div key={f.key} className={`sg-input-row ${highlighted === f.key ? 'active' : ''}`}
                   onMouseEnter={() => setHighlighted(f.key)}
-                  onMouseLeave={() => setHighlighted(null)}>
+                  onMouseLeave={() => setHighlighted(null)}
+                  onFocus={() => setHighlighted(f.key)}
+                  onBlur={() => setHighlighted(null)}>
                   <label className="sg-label">
                     {f.label}
                     <span className="sg-label-hint">{f.hint}</span>
                   </label>
                   <input
                     type="number"
-                    className="sg-input"
+                    className="sg-input" aria-label={f.label}
                     placeholder="e.g. 90"
                     value={measurements[f.key]}
                     onChange={e => handleMeasure(f.key, e.target.value)}
@@ -264,22 +285,22 @@ export default function SizeGuideModal({ onClose, onSelectSize, productSizes }) 
                   />
                 </div>
               ))}
-              <button className="sg-find-btn" onClick={handleFind}>Find My Size →</button>
+              <button className="sg-find-btn" onClick={handleFind}>Find my size</button>
             </div>
 
             {/* Recommendation result */}
             {recommended && (
               <div className="sg-result">
-                <p className="sg-result-label">Recommended Size</p>
+                <p className="sg-result-label">Recommended size</p>
                 <div className="sg-result-size">{recommended}</div>
                 <p className="sg-result-sub">Based on your measurements</p>
-                <button className="sg-apply-btn" onClick={handleApply}>Apply This Size</button>
+                <button className="sg-apply-btn" onClick={handleApply}>{onSelectSize ? "Use this size" : "Done"}</button>
               </div>
             )}
 
             {/* Size table */}
             <div className="sg-table-wrap">
-              <p className="sg-table-title">Size Chart</p>
+              <p className="sg-table-title">Size chart</p>
               <div className="sg-table-scroll">
                 <table className="sg-table">
                   <thead>

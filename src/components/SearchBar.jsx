@@ -8,12 +8,13 @@ export default function SearchBar({ value, onChange, placeholder = 'Search…', 
       <input
         type="text"
         className="searchbar-input"
+        aria-label={placeholder}
         placeholder={placeholder}
         value={value}
         onChange={e => onChange(e.target.value)}
       />
       {value && (
-        <button className="searchbar-clear" onClick={() => { onChange(''); onClear?.(); }}>
+        <button type="button" aria-label="Clear search" className="searchbar-clear" onClick={() => { onChange(''); onClear?.(); }}>
           <X size={14} />
         </button>
       )}

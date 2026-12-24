@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { SlidersHorizontal, ArrowUpDown, X } from 'lucide-react';
+import { SlidersHorizontal, X } from 'lucide-react';
 import { CATEGORIES } from '../data/products';
 import { productsAPI } from '../services/api';
-import ProductCard from '../components/ProductCard';
+import ProductGrid from "../components/ProductGrid";
 import SearchBar from '../components/SearchBar';
 import './CategoryPage.css';
 
@@ -21,7 +21,8 @@ export default function CategoryPage() {
   const cat = CATEGORIES.find(c => c.id === id);
 
   const [products, setProducts]     = useState([]);
-  const [total, setTotal]           = useState(0);
+  const [failed, setFailed]         = useState(false);
+  const [attempt, setAttempt]       = useState(0);
   const [loading, setLoading]       = useState(true);
   const [query,   setQuery]         = useState('');
   const [badge,   setBadge]         = useState('all');
@@ -30,20 +31,21 @@ export default function CategoryPage() {
   const [maxPrice, setMaxPrice]     = useState(10000);
 
   useEffect(() => {
-    setLoading(true);
+    let stale = false; // ignore answers to an older filter choice
+    setLoading(true); setFailed(false);
     const params = {
       category: id,
       limit: 60,
       sort,
       ...(badge !== 'all'  && { badge }),
-      ...(query.trim()     && { search: query }),
       ...(maxPrice < 10000 && { maxPrice }),
     };
     productsAPI.getAll(params)
-      .then(data => { setProducts(data.products || []); setTotal(data.pagination?.total || 0); })
-      .catch(() => { setProducts([]); setTotal(0); })
-      .finally(() => setLoading(false));
-  }, [id, badge, sort, maxPrice]);
+      .then(data => { if (!stale) setProducts(data.products || []); })
+      .catch(() => { if (!stale) { setProducts([]); setFailed(true); } })
+      .finally(() => { if (!stale) setLoading(false); });
+    return () => { stale = true; };
+  }, [id, badge, sort, maxPrice, attempt]);
 
   // Client-side search filter (instant)
   const filtered = query
@@ -56,60 +58,55 @@ export default function CategoryPage() {
   const clearAll = () => { setQuery(''); setBadge('all'); setSort('popular'); setMaxPrice(10000); };
   const hasFilters = query || badge !== 'all' || sort !== 'popular' || maxPrice < 10000;
 
-  if (!cat) return <div className="container" style={{ paddingTop: 120 }}><p>Category not found.</p></div>;
+  if (!cat) return (
+    <main className="page container">
+      <h1 className="page-title">Category not found</h1>
+      <p style={{ margin: '12px 0 24px' }}>This collection doesn't exist.</p>
+      <Link to="/#collections" className="btn btn-primary">See all collections</Link>
+    </main>
+  );
+
+  const name = cat.label.toLowerCase();
 
   return (
-    <div className="cat-page">
-      <div className="cat-hero" style={{ backgroundImage: `url(${cat.banner})` }}>
-        <div className="cat-hero-overlay"/>
-        <div className="container cat-hero-content">
-          <p className="cat-hero-eyebrow"><Link to="/">Home</Link> / {cat.label}</p>
-          <h1 className="cat-hero-title">{cat.icon} {cat.label}</h1>
-          <p className="cat-hero-sub">{total} styles · {cat.description}</p>
+    <main>
+      <header className="cat-hero">
+        <img src={cat.banner.replace('w=600', 'w=1200')} alt=""/>
+        <div className="cat-hero-text">
+          <nav className="breadcrumb" aria-label="Breadcrumb"><Link to="/">Home</Link><span aria-hidden="true">/</span><span>{cat.label}</span></nav>
+          <h1>{cat.label}</h1>
+          <p>{cat.description}</p>
         </div>
-      </div>
+      </header>
 
       <div className="container cat-body">
         <div className="cat-toolbar">
-          <div className="cat-toolbar-left">
-            <div className="cat-search">
-              <SearchBar value={query} onChange={setQuery} placeholder={`Search ${cat.label.toLowerCase()}…`}/>
-            </div>
-            <div className="cat-badge-filters">
-              {BADGE_FILTERS.map(f => (
-                <button key={f} className={`tag ${badge === f ? 'active' : ''}`} onClick={() => setBadge(f)}>
-                  {f === 'all' ? 'All' : f.charAt(0).toUpperCase() + f.slice(1)}
-                </button>
-              ))}
-            </div>
+          <SearchBar value={query} onChange={setQuery} placeholder={`Search ${name}`}/>
+          <div className="tag-row">
+            {BADGE_FILTERS.map(f => (
+              <button key={f} className={`tag ${badge === f ? 'active' : ''}`} aria-pressed={badge === f} onClick={() => setBadge(f)}>
+                {f.charAt(0).toUpperCase() + f.slice(1)}
+              </button>
+            ))}
           </div>
           <div className="cat-toolbar-right">
-            {hasFilters && (
-              <button className="tag" onClick={clearAll} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                <X size={12}/> Clear
-              </button>
-            )}
-            <button className={`cat-filter-toggle ${showFilters ? 'active' : ''}`} onClick={() => setShowFilters(v => !v)}>
-              <SlidersHorizontal size={15}/> Filters
+            <button className={`tag ${showFilters ? 'active' : ''}`} aria-expanded={showFilters} onClick={() => setShowFilters(v => !v)}>
+              <SlidersHorizontal size={16}/> Filters
             </button>
             <div className="cat-sort">
-              <ArrowUpDown size={14} className="sort-icon"/>
-              <select value={sort} onChange={e => setSort(e.target.value)} className="sort-select">
+              <select value={sort} onChange={e => setSort(e.target.value)} className="sort-select" aria-label="Sort by">
                 {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </div>
+            {hasFilters && <button className="tag" onClick={clearAll}><X size={16}/> Clear</button>}
           </div>
         </div>
 
         {showFilters && (
           <div className="cat-filters-panel animate-fadeIn">
             <div className="filter-group">
-              <h4>Max Price</h4>
-              <div className="price-range-row">
-                <span>₹0</span>
-                <span>₹{maxPrice.toLocaleString('en-IN')}</span>
-              </div>
-              <input type="range" min={0} max={10000} step={100}
+              <label htmlFor="max-price"><span>Maximum price</span><span>₹{maxPrice.toLocaleString('en-IN')}</span></label>
+              <input id="max-price" type="range" min={0} max={10000} step={100}
                 value={maxPrice}
                 onChange={e => setMaxPrice(+e.target.value)}
                 className="price-slider"
@@ -118,21 +115,19 @@ export default function CategoryPage() {
           </div>
         )}
 
-        <p className="cat-results-count">
-          {loading ? 'Loading…' : <>Showing <strong>{filtered.length}</strong> products</>}
+        <p className="cat-results-count" role="status">
+          {loading ? 'Loading products' : failed ? '' : `${filtered.length} ${filtered.length === 1 ? 'product' : 'products'}`}
         </p>
 
-        {!loading && filtered.length === 0 ? (
+        {!loading && !failed && filtered.length === 0 ? (
           <div className="no-results">
-            <p>No {cat.label.toLowerCase()} match your filters.</p>
-            <button className="tag" onClick={clearAll}>Clear all filters</button>
+            <p>No {name} match your filters.</p>
+            <button className="btn btn-outline" onClick={clearAll}>Clear all filters</button>
           </div>
         ) : (
-          <div className="cat-product-grid">
-            {filtered.map((p, i) => <ProductCard key={p._id || p.productId} product={p} delay={i * 40}/>)}
-          </div>
+          <ProductGrid products={filtered} loading={loading} failed={failed} onRetry={() => setAttempt(a => a + 1)} placeholders={8}/>
         )}
       </div>
-    </div>
+    </main>
   );
 }
