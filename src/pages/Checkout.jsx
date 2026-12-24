@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useCart, useAuth, useToast } from '../context/AppContext';
 import { ordersAPI, paymentAPI, couponsAPI } from '../services/api';
-import { Tag, Truck, CreditCard, Wallet, MapPin, ChevronRight, Check } from 'lucide-react';
-import './Checkout.css';
+import { CreditCard, Wallet, Check } from "lucide-react";
+import "./Cart.css";
+import "./Checkout.css";
 
 const STEPS = ['Address', 'Payment', 'Review'];
 
@@ -34,10 +35,10 @@ export default function Checkout() {
 
   if (items.length === 0) {
     return (
-      <div className="checkout-empty">
-        <h2>Your cart is empty</h2>
-        <Link to="/" className="checkout-empty-btn">Continue Shopping</Link>
-      </div>
+      <main className="page container empty-state">
+        <h1 className="page-title">Your bag is empty</h1>
+        <Link to="/" className="btn btn-primary">Continue shopping</Link>
+      </main>
     );
   }
 
@@ -125,7 +126,7 @@ export default function Checkout() {
           contact: address.phone,
           email:   user?.email || '',
         },
-        theme: { color: '#c07a3a' },
+        theme: { color: '#8f4a1c' },
         handler: async (response) => {
           try {
             await paymentAPI.verifyPayment({
@@ -134,7 +135,7 @@ export default function Checkout() {
               razorpaySignature: response.razorpay_signature,
               orderId:           order._id,
             });
-            addToast('Payment successful! Order placed. 🎉', 'success');
+            addToast('Payment successful! Order placed.', 'success');
             clearCart();
             navigate('/orders');
           } catch {
@@ -157,199 +158,134 @@ export default function Checkout() {
     }
   };
 
+  const lines = items.map(item => (
+    <div key={item.key} className="line-item">
+      <img src={item.product.image} alt=""/>
+      <p>{item.product.name}<small>{item.color}, size {item.size}, qty {item.qty}</small></p>
+      <span>₹{(item.product.price * item.qty).toLocaleString('en-IN')}</span>
+    </div>
+  ));
+
+  const field = (key, label, props = {}) => (
+    <div className={`form-group ${props.full ? 'full' : ''}`}>
+      <label htmlFor={`addr-${key}`}>{label}</label>
+      <input id={`addr-${key}`} value={address[key]} onChange={setAddr(key)}
+        placeholder={props.placeholder} autoComplete={props.auto} inputMode={props.mode} maxLength={props.max}/>
+    </div>
+  );
+
   return (
-    <div className="checkout-page">
-      <div className="checkout-container">
-        <div className="checkout-left">
-          <h1 className="checkout-title">Checkout</h1>
-
-          {/* Step indicator */}
-          <div className="checkout-steps">
+    <main className="page container">
+      <div className="checkout-body">
+        <div>
+          <h1 className="page-title">Checkout</h1>
+          <ol className="checkout-steps">
             {STEPS.map((s, i) => (
-              <div key={s} className={`checkout-step ${i <= step ? 'done' : ''} ${i === step ? 'current' : ''}`}>
-                <div className="step-dot">{i < step ? <Check size={12} /> : i + 1}</div>
-                <span>{s}</span>
-                {i < STEPS.length - 1 && <div className="step-line" />}
-              </div>
+              <li key={s} className={`${i <= step ? 'done' : ''} ${i === step ? 'current' : ''}`} aria-current={i === step ? 'step' : undefined}>
+                {s} {i < step && <Check size={16}/>}
+              </li>
             ))}
-          </div>
+          </ol>
 
-          {/* STEP 0 — Address */}
           {step === 0 && (
-            <div className="checkout-section animate-fadeIn">
-              <h2 className="section-heading"><MapPin size={18} /> Delivery Address</h2>
+            <form onSubmit={e => { e.preventDefault(); setStep(1); }}>
+              <h2>Delivery address</h2>
               <div className="address-grid">
-                <div className="form-group">
-                  <label>Full Name *</label>
-                  <input value={address.name} onChange={setAddr('name')} placeholder="John Doe" />
-                </div>
-                <div className="form-group">
-                  <label>Phone *</label>
-                  <input value={address.phone} onChange={setAddr('phone')} placeholder="9876543210" />
-                </div>
-                <div className="form-group full">
-                  <label>Address Line 1 *</label>
-                  <input value={address.line1} onChange={setAddr('line1')} placeholder="House No, Street, Area" />
-                </div>
-                <div className="form-group full">
-                  <label>Address Line 2</label>
-                  <input value={address.line2} onChange={setAddr('line2')} placeholder="Landmark (optional)" />
-                </div>
-                <div className="form-group">
-                  <label>City *</label>
-                  <input value={address.city} onChange={setAddr('city')} placeholder="Mumbai" />
-                </div>
-                <div className="form-group">
-                  <label>State *</label>
-                  <input value={address.state} onChange={setAddr('state')} placeholder="Maharashtra" />
-                </div>
-                <div className="form-group">
-                  <label>Pincode *</label>
-                  <input value={address.pincode} onChange={setAddr('pincode')} placeholder="400001" maxLength={6} />
-                </div>
+                {field('name',    'Full name',  { placeholder: 'John Doe', auto: 'name' })}
+                {field('phone',   'Phone',      { placeholder: '9876543210', auto: 'tel', mode: 'tel' })}
+                {field('line1',   'Address',    { placeholder: 'House no., street, area', auto: 'address-line1', full: true })}
+                {field('line2',   'Landmark (optional)', { auto: 'address-line2', full: true })}
+                {field('city',    'City',       { placeholder: 'Mumbai', auto: 'address-level2' })}
+                {field('state',   'State',      { placeholder: 'Maharashtra', auto: 'address-level1' })}
+                {field('pincode', 'Pincode',    { placeholder: '400001', auto: 'postal-code', mode: 'numeric', max: 6 })}
               </div>
-              <button className="checkout-next-btn" onClick={() => setStep(1)}>
-                Continue to Payment <ChevronRight size={16} />
-              </button>
-            </div>
+              <div className="checkout-btns"><button className="btn btn-primary">Continue to payment</button></div>
+            </form>
           )}
 
-          {/* STEP 1 — Payment */}
           {step === 1 && (
-            <div className="checkout-section animate-fadeIn">
-              <h2 className="section-heading"><CreditCard size={18} /> Payment Method</h2>
+            <section>
+              <h2>Payment method</h2>
               <div className="payment-options">
                 <label className={`payment-option ${payMethod === 'razorpay' ? 'selected' : ''}`}>
-                  <input type="radio" value="razorpay" checked={payMethod === 'razorpay'} onChange={() => setPayMethod('razorpay')} />
-                  <CreditCard size={20} />
-                  <div>
-                    <p className="pay-title">Pay Online</p>
-                    <p className="pay-sub">UPI, Cards, Net Banking via Razorpay</p>
-                  </div>
+                  <input type="radio" name="payment" value="razorpay" checked={payMethod === 'razorpay'} onChange={() => setPayMethod('razorpay')} />
+                  <CreditCard size={22} />
+                  <span><strong>Pay online</strong><small>UPI, cards and net banking through Razorpay</small></span>
                 </label>
                 <label className={`payment-option ${payMethod === 'cod' ? 'selected' : ''}`}>
-                  <input type="radio" value="cod" checked={payMethod === 'cod'} onChange={() => setPayMethod('cod')} />
-                  <Wallet size={20} />
-                  <div>
-                    <p className="pay-title">Cash on Delivery</p>
-                    <p className="pay-sub">Pay when your order arrives</p>
-                  </div>
+                  <input type="radio" name="payment" value="cod" checked={payMethod === 'cod'} onChange={() => setPayMethod('cod')} />
+                  <Wallet size={22} />
+                  <span><strong>Cash on delivery</strong><small>Pay when your order arrives</small></span>
                 </label>
               </div>
 
-              {/* Coupon */}
               <div className="coupon-section">
-                <h3 className="coupon-heading"><Tag size={15} /> Apply Coupon</h3>
+                <label htmlFor="coupon">Coupon code</label>
                 {couponData ? (
                   <div className="coupon-applied">
-                    <Check size={16} />
-                    <span><strong>{couponCode.toUpperCase()}</strong> — You save ₹{couponData.discount}</span>
-                    <button onClick={handleRemoveCoupon} className="coupon-remove">Remove</button>
+                    <Check size={18} />
+                    <span>{couponCode.toUpperCase()} saves you ₹{couponData.discount}</span>
+                    <button onClick={handleRemoveCoupon} className="text-link">Remove</button>
                   </div>
                 ) : (
                   <div className="coupon-input-row">
-                    <input
-                      placeholder="Enter coupon code"
+                    <input id="coupon" className="field" placeholder="Enter coupon code"
                       value={couponCode}
                       onChange={e => setCouponCode(e.target.value)}
                       onKeyDown={e => e.key === 'Enter' && handleApplyCoupon()}
                     />
-                    <button onClick={handleApplyCoupon} disabled={couponLoading}>
-                      {couponLoading ? '…' : 'Apply'}
+                    <button className="btn btn-outline" onClick={handleApplyCoupon} disabled={couponLoading}>
+                      {couponLoading ? 'Checking' : 'Apply'}
                     </button>
                   </div>
                 )}
               </div>
 
-              <div className="checkout-step-btns">
-                <button className="checkout-back-btn" onClick={() => setStep(0)}>← Back</button>
-                <button className="checkout-next-btn" onClick={() => setStep(2)}>
-                  Review Order <ChevronRight size={16} />
-                </button>
+              <div className="checkout-btns">
+                <button className="btn btn-outline" onClick={() => setStep(0)}>Back</button>
+                <button className="btn btn-primary" onClick={() => setStep(2)}>Review order</button>
               </div>
-            </div>
+            </section>
           )}
 
-          {/* STEP 2 — Review */}
           {step === 2 && (
-            <div className="checkout-section animate-fadeIn">
-              <h2 className="section-heading">Review & Place Order</h2>
-
+            <section>
+              <h2>Review your order</h2>
               <div className="review-block">
-                <h4>Delivering to</h4>
-                <p>{address.name} · {address.phone}</p>
+                <h3>Delivering to</h3>
+                <p>{address.name}, {address.phone}</p>
                 <p>{address.line1}{address.line2 ? `, ${address.line2}` : ''}</p>
-                <p>{address.city}, {address.state} – {address.pincode}</p>
+                <p>{address.city}, {address.state} {address.pincode}</p>
               </div>
-
               <div className="review-block">
-                <h4>Payment</h4>
-                <p>{payMethod === 'razorpay' ? 'Online Payment (Razorpay)' : 'Cash on Delivery'}</p>
-                {couponData && <p className="review-coupon">Coupon: {couponCode.toUpperCase()} (−₹{discount})</p>}
+                <h3>Payment</h3>
+                <p>{payMethod === 'razorpay' ? 'Online payment (Razorpay)' : 'Cash on delivery'}</p>
+                {couponData && <p>Coupon {couponCode.toUpperCase()} (−₹{discount})</p>}
               </div>
-
-              <div className="review-items">
-                {items.map(item => (
-                  <div key={item.key} className="review-item">
-                    <img src={item.product.image} alt={item.product.name} />
-                    <div>
-                      <p className="review-item-name">{item.product.name}</p>
-                      <p className="review-item-meta">{item.color} · {item.size} · Qty {item.qty}</p>
-                    </div>
-                    <span>₹{(item.product.price * item.qty).toLocaleString('en-IN')}</span>
-                  </div>
-                ))}
+              <div className="review-block">
+                <h3>Items</h3>
+                {lines}
               </div>
-
-              <div className="checkout-step-btns">
-                <button className="checkout-back-btn" onClick={() => setStep(1)}>← Back</button>
-                <button className="place-order-btn" onClick={handlePlaceOrder} disabled={placing}>
-                  {placing ? 'Processing…' : payMethod === 'cod' ? '✓ Place Order (COD)' : '🔒 Pay ₹' + total.toLocaleString('en-IN')}
+              <div className="checkout-btns">
+                <button className="btn btn-outline" onClick={() => setStep(1)}>Back</button>
+                <button className="btn btn-primary" onClick={handlePlaceOrder} disabled={placing}>
+                  {placing ? 'Processing' : payMethod === 'cod' ? 'Place order' : `Pay ₹${total.toLocaleString('en-IN')}`}
                 </button>
               </div>
-            </div>
+            </section>
           )}
         </div>
 
-        {/* Order Summary Sidebar */}
-        <div className="checkout-right">
-          <div className="checkout-summary">
-            <h3 className="summary-heading">Order Summary</h3>
-            <div className="summary-items">
-              {items.map(item => (
-                <div key={item.key} className="summary-item">
-                  <div className="summary-item-img">
-                    <img src={item.product.image} alt={item.product.name} />
-                    <span className="summary-item-qty">{item.qty}</span>
-                  </div>
-                  <div className="summary-item-info">
-                    <p>{item.product.name}</p>
-                    <p className="summary-item-meta">{item.color} · {item.size}</p>
-                  </div>
-                  <span>₹{(item.product.price * item.qty).toLocaleString('en-IN')}</span>
-                </div>
-              ))}
-            </div>
-            <div className="summary-rows">
-              <div className="summary-row"><span>Subtotal</span><span>₹{subtotal.toLocaleString('en-IN')}</span></div>
-              <div className="summary-row">
-                <span>Shipping</span>
-                <span className={shippingCharge === 0 ? 'free' : ''}>{shippingCharge === 0 ? 'Free' : `₹${shippingCharge}`}</span>
-              </div>
-              {discount > 0 && (
-                <div className="summary-row discount-row"><span>Coupon Discount</span><span>−₹{discount}</span></div>
-              )}
-            </div>
-            <div className="summary-total">
-              <span>Total</span>
-              <span>₹{total.toLocaleString('en-IN')}</span>
-            </div>
-            <div className="summary-trust">
-              <Truck size={14} /> <span>Free shipping on orders above ₹999</span>
-            </div>
-          </div>
-        </div>
+        <aside className="summary" aria-label="Order summary">
+          <h2>Order summary</h2>
+          {step < 2 && <div className="summary-items">{lines}</div>}
+          <p className="summary-row"><span>Subtotal</span><span>₹{subtotal.toLocaleString('en-IN')}</span></p>
+          <p className="summary-row"><span>Shipping</span><span>{shippingCharge === 0 ? 'Free' : `₹${shippingCharge}`}</span></p>
+          {discount > 0 && <p className="summary-row saving"><span>Coupon discount</span><span>−₹{discount}</span></p>}
+          <p className="summary-row total"><span>Total</span><span>₹{total.toLocaleString('en-IN')}</span></p>
+          <p className="summary-note">Free shipping on orders above ₹999.</p>
+        </aside>
       </div>
-    </div>
+    </main>
   );
 }

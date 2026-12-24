@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Package, ChevronDown, ChevronUp, MapPin, CreditCard, Calendar, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, MapPin } from "lucide-react";
 import { ordersAPI } from '../services/api';
 import { useToast } from '../context/AppContext';
+import './Cart.css';
+import './Checkout.css';
 import './Orders.css';
 
 const STATUS_STEPS = {
@@ -18,15 +20,11 @@ function OrderTimeline({ status }) {
   const steps = STATUS_STEPS[status] || STATUS_STEPS.placed;
   const current = STEP_INDEX[status] ?? 0;
   return (
-    <div className="order-timeline">
+    <ol className="timeline">
       {steps.map((step, i) => (
-        <div key={step} className={`timeline-step ${i <= current ? 'done' : ''} ${i === current ? 'current' : ''} ${status === 'cancelled' && i === 1 ? 'cancelled' : ''}`}>
-          <div className="timeline-dot" />
-          {i < steps.length - 1 && <div className="timeline-line" />}
-          <span className="timeline-label">{step}</span>
-        </div>
+        <li key={step} className={`${i <= current ? "done" : ""} ${i === current ? "current" : ""} ${status === "cancelled" && i === 1 ? "cancelled" : ""}`}>{step}</li>
       ))}
-    </div>
+    </ol>
   );
 }
 
@@ -35,8 +33,7 @@ function OrderCard({ order, onCancel }) {
   const [cancelling, setCancelling] = useState(false);
   const { addToast } = useToast();
 
-  const handleCancel = async (e) => {
-    e.stopPropagation();
+  const handleCancel = async () => {
     if (!window.confirm('Cancel this order?')) return;
     setCancelling(true);
     try {
@@ -50,60 +47,40 @@ function OrderCard({ order, onCancel }) {
 
   const canCancel = ['placed', 'processing'].includes(order.status);
 
+  const date = (d, month) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month, year: 'numeric' });
+
   return (
-    <div className="order-card">
-      <div className="order-card-header" onClick={() => setExpanded(v => !v)}>
-        <div className="order-card-meta">
-          <div className="order-id-row">
-            <Package size={16} className="order-pkg-icon" />
-            <span className="order-id">{order.orderId}</span>
+    <article className="order-card">
+      <div className="order-head">
+        <button className="order-toggle" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>
+          <span>
+            <strong>{order.orderId}</strong>
             <span className={`status status-${order.status}`}>{order.status.charAt(0).toUpperCase() + order.status.slice(1)}</span>
-          </div>
-          <div className="order-meta-chips">
-            <span className="meta-chip"><Calendar size={12}/>{new Date(order.createdAt).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' })}</span>
-            <span className="meta-chip"><CreditCard size={12}/>{order.paymentMethod === 'cod' ? 'COD' : 'Online'}</span>
-            <span className="meta-chip">{order.items.length} item{order.items.length > 1 ? 's' : ''}</span>
-          </div>
-        </div>
-        <div className="order-card-right">
+            <small>{date(order.createdAt, 'short')}, {order.paymentMethod === 'cod' ? 'cash on delivery' : 'paid online'}, {order.items.length} {order.items.length === 1 ? 'item' : 'items'}</small>
+          </span>
           <span className="order-total">₹{order.total.toLocaleString('en-IN')}</span>
-          {canCancel && (
-            <button className="order-cancel-btn" onClick={handleCancel} disabled={cancelling}>
-              <X size={14}/> {cancelling ? '…' : 'Cancel'}
-            </button>
-          )}
-          {expanded ? <ChevronUp size={18}/> : <ChevronDown size={18}/>}
-        </div>
+          {expanded ? <ChevronUp size={20}/> : <ChevronDown size={20}/>}
+        </button>
+        {canCancel && (
+          <button className="order-cancel-btn" onClick={handleCancel} disabled={cancelling}>{cancelling ? 'Cancelling' : 'Cancel order'}</button>
+        )}
       </div>
       {expanded && (
-        <div className="order-card-body animate-fadeIn">
+        <div className="order-body animate-fadeIn">
           <OrderTimeline status={order.status} />
-          <div className="order-items-list">
-            {order.items.map((item, i) => (
-              <div key={i} className="order-item">
-                <img src={item.image} alt={item.name} className="order-item-img-small" />
-                <div className="order-item-info">
-                  <p className="order-item-brand">{item.brand}</p>
-                  <p className="order-item-name">{item.name}</p>
-                  <p className="order-item-meta">{item.color} · Size {item.size} · Qty {item.qty}</p>
-                </div>
-                <span className="order-item-price">₹{(item.price * item.qty).toLocaleString('en-IN')}</span>
-              </div>
-            ))}
-          </div>
-          {order.shipping && (
-            <div className="order-address">
-              <MapPin size={14}/>
-              <span>{order.shipping.name}, {order.shipping.line1}, {order.shipping.city} – {order.shipping.pincode}</span>
+          {order.items.map((item, i) => (
+            <div key={i} className="line-item">
+              <img src={item.image} alt=""/>
+              <p>{item.name}<small>{item.brand}</small><small>{item.color}, size {item.size}, qty {item.qty}</small></p>
+              <span>₹{(item.price * item.qty).toLocaleString('en-IN')}</span>
             </div>
-          )}
-          {order.trackingNumber && <p className="order-tracking">Tracking: <strong>{order.trackingNumber}</strong></p>}
-          {order.status === 'delivered' && order.deliveredAt && (
-            <p className="order-delivered-on">Delivered on {new Date(order.deliveredAt).toLocaleDateString('en-IN', { day:'numeric', month:'long', year:'numeric' })}</p>
-          )}
+          ))}
+          {order.shipping && <p><MapPin size={18}/> {order.shipping.name}, {order.shipping.line1}, {order.shipping.city} {order.shipping.pincode}</p>}
+          {order.trackingNumber && <p>Tracking number: {order.trackingNumber}</p>}
+          {order.status === 'delivered' && order.deliveredAt && <p>Delivered on {date(order.deliveredAt, 'long')}</p>}
         </div>
       )}
-    </div>
+    </article>
   );
 }
 
@@ -126,42 +103,37 @@ export default function Orders() {
   const filtered = filter === 'all' ? orders : orders.filter(o => o.status === filter);
 
   return (
-    <div className="orders-page">
-      <div className="container">
-        <div className="orders-header">
-          <div>
-            <h1 className="orders-title">My Orders</h1>
-            <p className="orders-sub">{orders.length} order{orders.length !== 1 ? 's' : ''} placed</p>
-          </div>
-          <Link to="/track" className="track-order-link">Track an Order →</Link>
+    <main className="page container orders-page">
+      <header className="orders-header">
+        <div>
+          <h1 className="page-title">My orders</h1>
+          {!loading && !error && <p>{orders.length} {orders.length === 1 ? 'order' : 'orders'} placed</p>}
         </div>
+        <Link to="/track" className="text-link">Track an order</Link>
+      </header>
 
-        {loading && <div className="orders-loading"><span>Loading orders…</span></div>}
-        {error   && <div className="orders-error">{error}</div>}
+      {loading && <p className="orders-header" role="status" style={{ marginTop: 28 }}>Loading your orders</p>}
+      {error   && <p className="orders-error" role="alert">{error}</p>}
 
-        {!loading && !error && (
-          <>
-            <div className="orders-filters">
-              {statuses.map(s => (
-                <button key={s} className={`tag ${filter === s ? 'active' : ''}`} onClick={() => setFilter(s)}>
-                  {s === 'all' ? 'All Orders' : s.charAt(0).toUpperCase() + s.slice(1)}
-                </button>
-              ))}
+      {!loading && !error && (
+        <>
+          <div className="tag-row">
+            {statuses.map(s => (
+              <button key={s} className={`tag ${filter === s ? 'active' : ''}`} aria-pressed={filter === s} onClick={() => setFilter(s)}>
+                {s === 'all' ? 'All orders' : s.charAt(0).toUpperCase() + s.slice(1)}
+              </button>
+            ))}
+          </div>
+          {filtered.length === 0 ? (
+            <div className="empty-state">
+              <p>{orders.length === 0 ? "You haven't placed an order yet." : `No ${filter} orders.`}</p>
+              <Link to="/" className="btn btn-primary">Start shopping</Link>
             </div>
-            {filtered.length === 0 ? (
-              <div className="orders-empty">
-                <Package size={48} strokeWidth={1}/>
-                <h3>{orders.length === 0 ? 'No orders yet' : `No ${filter} orders`}</h3>
-                <Link to="/" className="tag">Start Shopping</Link>
-              </div>
-            ) : (
-              <div className="orders-list">
-                {filtered.map(order => <OrderCard key={order._id} order={order} onCancel={handleCancel}/>)}
-              </div>
-            )}
-          </>
-        )}
-      </div>
-    </div>
+          ) : (
+            filtered.map(order => <OrderCard key={order._id} order={order} onCancel={handleCancel}/>)
+          )}
+        </>
+      )}
+    </main>
   );
 }

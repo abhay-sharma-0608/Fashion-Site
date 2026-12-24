@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { Search } from 'lucide-react';
 import { productsAPI } from '../services/api';
-import ProductCard from '../components/ProductCard';
+import { CATEGORIES } from "../data/products";
+import ProductGrid from "../components/ProductGrid";
 import './SearchPage.css';
 
 export default function SearchPage() {
@@ -11,48 +11,36 @@ export default function SearchPage() {
 
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed]   = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!query.trim()) { setResults([]); return; }
-    setLoading(true);
+    setLoading(true); setFailed(false);
     productsAPI.getAll({ search: query, limit: 40 })
       .then(data => setResults(data.products || []))
-      .catch(() => setResults([]))
+      .catch(() => { setResults([]); setFailed(true); })
       .finally(() => setLoading(false));
-  }, [query]);
+  }, [query, attempt]);
+
+  const empty = !loading && !failed && results.length === 0;
 
   return (
-    <div className="search-page">
-      <div className="container">
-        <div className="search-header">
-          <p className="search-label">Search results for</p>
-          <h1 className="search-query">"{query}"</h1>
-          <p className="search-count">
-            {loading ? 'Searching…' : `${results.length} product${results.length !== 1 ? 's' : ''} found`}
-          </p>
+    <main className="page container search-page">
+      <h1 className="page-title">{query ? `Results for “${query}”` : 'Search'}</h1>
+      <p className="search-count" role="status">
+        {loading ? 'Searching' : failed ? '' : `${results.length} ${results.length === 1 ? 'product' : 'products'} found`}
+      </p>
+      {empty ? (
+        <div className="no-results">
+          <p>Try a different word, or browse a collection.</p>
+          <div className="tag-row">
+            {CATEGORIES.map(c => <Link key={c.id} to={`/category/${c.id}`} className="tag">{c.label}</Link>)}
+          </div>
         </div>
-
-        {!loading && results.length === 0 && (
-          <div className="search-empty">
-            <Search size={48} strokeWidth={1}/>
-            <h3>No results found</h3>
-            <p>Try different keywords or browse our categories below.</p>
-            <div className="search-cat-links">
-              {['tshirts','shirts','jeans','trousers'].map(c => (
-                <Link key={c} to={`/category/${c}`} className="tag">
-                  {c.charAt(0).toUpperCase() + c.slice(1)}
-                </Link>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {!loading && results.length > 0 && (
-          <div className="search-grid">
-            {results.map((p, i) => <ProductCard key={p._id || p.productId} product={p} delay={i * 40}/>)}
-          </div>
-        )}
-      </div>
-    </div>
+      ) : (
+        <ProductGrid products={results} loading={loading} failed={failed} onRetry={() => setAttempt(a => a + 1)} placeholders={8}/>
+      )}
+    </main>
   );
 }

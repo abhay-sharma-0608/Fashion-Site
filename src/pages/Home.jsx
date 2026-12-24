@@ -1,61 +1,73 @@
-import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, Truck, RotateCcw, Wallet, Shield } from 'lucide-react';
 import { CATEGORIES, HERO_SLIDES } from '../data/products';
 import { productsAPI } from '../services/api';
-import ProductCard from '../components/ProductCard';
+import ProductGrid from '../components/ProductGrid';
 import SearchBar from '../components/SearchBar';
 import './Home.css';
 
 function HeroSlider() {
   const [active, setActive] = useState(0);
-  const navigate = useNavigate();
+  const count = HERO_SLIDES.length;
   const slide = HERO_SLIDES[active];
+
   return (
-    <section className="hero-section">
-      <div className="hero-bg" style={{ backgroundImage: `url(${slide.image})` }}/>
-      <div className="hero-overlay"/>
-      <div className="hero-content container">
-        <div className="hero-text">
-          <p className="hero-eyebrow animate-fadeUp" style={{ animationDelay: '0ms' }}>Summer 2025 Collection</p>
-          <h1 className="hero-title animate-fadeUp" style={{ animationDelay: '80ms' }}>
-            {slide.title}<br/><span className="hero-title-accent">{slide.subtitle}</span>
-          </h1>
-          <p className="hero-desc animate-fadeUp" style={{ animationDelay: '160ms' }}>{slide.description}</p>
-          <div className="hero-actions animate-fadeUp" style={{ animationDelay: '220ms' }}>
-            <button className="hero-btn-primary" onClick={() => navigate(`/category/${slide.category}`)}>
-              {slide.cta} <ArrowRight size={16}/>
-            </button>
-            <button className="hero-btn-ghost" onClick={() => navigate('/')}>All Collections</button>
+    <section className="hero" aria-label="Featured collections">
+      <div className="hero-media">
+        {HERO_SLIDES.map((s, i) => (
+          <img key={s.id} src={s.image} alt="" className={i === active ? 'active' : ''} loading={i === 0 ? 'eager' : 'lazy'}/>
+        ))}
+      </div>
+      <div className="hero-panel">
+        <div className="hero-text" aria-live="polite">
+          <h1>{slide.title} {slide.subtitle}</h1>
+          <p>{slide.description}</p>
+          <div className="hero-actions">
+            <Link className="btn btn-primary" to={`/category/${slide.category}`}>{slide.cta}</Link>
+            <a className="btn btn-outline" href="#collections">All collections</a>
           </div>
         </div>
-        <div className="hero-slider-controls">
-          {HERO_SLIDES.map((_, i) => (
-            <button key={i} className={`hero-dot ${i === active ? 'active' : ''}`} onClick={() => setActive(i)}/>
-          ))}
+        <div className="hero-controls">
+          <div className="hero-dots">
+            {HERO_SLIDES.map((s, i) => (
+              <button key={s.id} className={i === active ? 'active' : ''} onClick={() => setActive(i)}
+                aria-label={`Show ${s.title} ${s.subtitle}`} aria-current={i === active}/>
+            ))}
+          </div>
+          <button className="hero-arrow" aria-label="Previous collection" onClick={() => setActive((active - 1 + count) % count)}><ChevronLeft size={22}/></button>
+          <button className="hero-arrow" aria-label="Next collection" onClick={() => setActive((active + 1) % count)}><ChevronRight size={22}/></button>
         </div>
       </div>
-      <button className="hero-arrow hero-arrow-left"  onClick={() => setActive((active - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)}><ChevronLeft  size={20}/></button>
-      <button className="hero-arrow hero-arrow-right" onClick={() => setActive((active + 1) % HERO_SLIDES.length)}><ChevronRight size={20}/></button>
     </section>
   );
 }
 
 function CategoryBanners() {
   return (
-    <section className="cat-banners container">
-      {CATEGORIES.map((cat, i) => (
-        <Link key={cat.id} to={`/category/${cat.id}`} className="cat-banner-card" style={{ animationDelay: `${i * 80}ms` }}>
-          <div className="cat-banner-bg" style={{ backgroundImage: `url(${cat.banner})` }}/>
-          <div className="cat-banner-overlay"/>
-          <div className="cat-banner-content">
-            <span className="cat-banner-icon">{cat.icon}</span>
-            <h3>{cat.label}</h3>
-          </div>
-          <span className="cat-banner-arrow"><ArrowRight size={16}/></span>
+    <section id="collections" className="cat-tiles" aria-label="Collections">
+      {CATEGORIES.map(cat => (
+        <Link key={cat.id} to={`/category/${cat.id}`} className="cat-tile">
+          <img src={cat.banner} alt="" loading="lazy"/>
+          <h2>{cat.label}</h2>
         </Link>
       ))}
     </section>
+  );
+}
+
+const PROMISES = [
+  { icon: Truck,     text: 'Free shipping on orders above ₹999' },
+  { icon: RotateCcw, text: '30-day easy returns' },
+  { icon: Wallet,    text: 'Cash on delivery available' },
+  { icon: Shield,    text: 'Secure payment' },
+];
+
+function PromoBanner() {
+  return (
+    <ul className="promises container">
+      {PROMISES.map(({ icon: Icon, text }) => <li key={text}><Icon size={20} strokeWidth={1.6}/> {text}</li>)}
+    </ul>
   );
 }
 
@@ -65,15 +77,20 @@ function ProductSection({ categoryId }) {
   const [filter,   setFilter]   = useState('all');
   const [products, setProducts] = useState([]);
   const [loading,  setLoading]  = useState(true);
-  const cat = CATEGORIES.find(c => c.id === categoryId);
+  const [failed,   setFailed]   = useState(false);
+  const cat  = CATEGORIES.find(c => c.id === categoryId);
+  const name = cat.label.toLowerCase();
   const FILTERS = ['all', 'new', 'sale', 'premium', 'bestseller'];
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setLoading(true); setFailed(false);
     productsAPI.getAll({ category: categoryId, limit: 8 })
       .then(data => setProducts(data.products || []))
-      .catch(() => setProducts([]))
+      .catch(() => { setProducts([]); setFailed(true); })
       .finally(() => setLoading(false));
   }, [categoryId]);
+
+  useEffect(load, [load]);
 
   const visible = products.filter(p => {
     const matchSearch = !query || p.name.toLowerCase().includes(query.toLowerCase()) || p.brand.toLowerCase().includes(query.toLowerCase());
@@ -82,76 +99,45 @@ function ProductSection({ categoryId }) {
   });
 
   return (
-    <section className="product-section">
-      <div className="container">
-        <div className="section-head">
-          <div className="section-head-left">
-            <span className="section-icon">{cat?.icon}</span>
-            <div>
-              <h2 className="section-title">{cat?.label}</h2>
-              <p className="section-sub">{cat?.description}</p>
-            </div>
-          </div>
-          <Link to={`/category/${categoryId}`} className="section-see-all">
-            View all {cat?.label} <ArrowRight size={14}/>
-          </Link>
+    <section className="product-section container">
+      <div className="section-head">
+        <div>
+          <h2 className="section-title">{cat.label}</h2>
+          <p>{cat.description}</p>
         </div>
-        <div className="section-toolbar">
-          <div className="section-search">
-            <SearchBar value={query} onChange={setQuery} placeholder={`Search ${cat?.label?.toLowerCase()}…`}/>
-          </div>
-          <div className="section-filters">
-            {FILTERS.map(f => (
-              <button key={f} className={`tag ${filter === f ? 'active' : ''}`} onClick={() => setFilter(f)}>
-                {f === 'all' ? 'All' : f.charAt(0).toUpperCase() + f.slice(1)}
-              </button>
-            ))}
-          </div>
-        </div>
-        {loading ? (
-          <div style={{ padding: '2rem', color: 'var(--text-muted)' }}>Loading…</div>
-        ) : visible.length === 0 ? (
-          <div className="no-results">
-            <p>No {cat?.label?.toLowerCase()} found{query ? ` matching "${query}"` : ''}.</p>
-            <button className="tag" onClick={() => { setQuery(''); setFilter('all'); }}>Clear filters</button>
-          </div>
-        ) : (
-          <div className="product-grid">
-            {visible.slice(0, 4).map((p, i) => <ProductCard key={p._id || p.productId} product={p} delay={i * 60}/>)}
-          </div>
-        )}
+        <Link to={`/category/${categoryId}`} className="text-link">View all {name}</Link>
       </div>
-    </section>
-  );
-}
-
-function PromoBanner() {
-  return (
-    <div className="promo-banner container">
-      <div className="promo-inner">
-        <div className="promo-text">
-          <h3>Free Shipping on orders above ₹999</h3>
-          <p>30-day easy returns · COD available · Secure Payment</p>
-        </div>
-        <div className="promo-chips">
-          {['Free Shipping', 'Easy Returns', 'COD Available', 'Secure Payment'].map(t => (
-            <span key={t} className="promo-chip">{t}</span>
+      <div className="section-toolbar">
+        <SearchBar value={query} onChange={setQuery} placeholder={`Search ${name}`}/>
+        <div className="tag-row">
+          {FILTERS.map(f => (
+            <button key={f} className={`tag ${filter === f ? 'active' : ''}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+              {f.charAt(0).toUpperCase() + f.slice(1)}
+            </button>
           ))}
         </div>
       </div>
-    </div>
+      {!loading && !failed && visible.length === 0 ? (
+        <div className="no-results">
+          <p>No {name} found{query ? ` matching "${query}"` : ''}.</p>
+          <button className="btn btn-outline" onClick={() => { setQuery(''); setFilter('all'); }}>Clear filters</button>
+        </div>
+      ) : (
+        <ProductGrid products={visible.slice(0, 4)} loading={loading} failed={failed} onRetry={load}/>
+      )}
+    </section>
   );
 }
 
 export default function Home() {
   return (
-    <div className="home-page">
+    <main className="home-page">
       <HeroSlider/>
-      <CategoryBanners/>
       <PromoBanner/>
+      <CategoryBanners/>
       {['tshirts', 'shirts', 'jeans', 'trousers'].map(cat => (
         <ProductSection key={cat} categoryId={cat}/>
       ))}
-    </div>
+    </main>
   );
 }
