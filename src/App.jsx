@@ -11,11 +11,12 @@ import Orders from './pages/Orders';
 import TrackOrder from './pages/TrackOrder';
 import SearchPage from './pages/SearchPage';
 import Login from './pages/Login';
+import { About, Privacy, NotFound } from "./pages/InfoPages";
 import ScrollToTop from './components/ScrollToTop';
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated, loading } = useAuth();
-  if (loading) return <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>Loading…</div>;
+  if (loading) return <main className="page container" role="status">Loading</main>;
   return isAuthenticated ? children : <Navigate to="/login" replace />;
 }
 
@@ -34,6 +35,9 @@ export default function App() {
             <Route path="/search"         element={<SearchPage />} />
             <Route path="/login"          element={<Login />} />
             <Route path="/track"          element={<TrackOrder />} />
+            <Route path="/about"          element={<About />} />
+            <Route path="/privacy"        element={<Privacy />} />
+            <Route path="*"               element={<NotFound />} />
             {/* Protected routes */}
             <Route path="/checkout"       element={<ProtectedRoute><Checkout /></ProtectedRoute>} />
             <Route path="/orders"         element={<ProtectedRoute><Orders /></ProtectedRoute>} />
